@@ -866,49 +866,99 @@
                 op2 === '+' ? (afterOp1 - d) : (afterOp1 + d)
             ];
         } else {
-            // Level Tantangan: pembagian bilangan puluhan, ratusan, atau ribuan yang selalu habis dibagi
-            const scale = randInt(1, 3);
+            // Level Tantangan: pembagian bilangan ribuan (1000 s.d. 9999, habis dibagi 2-9)
+            // dan penjumlahan/pengurangan puluhan (10 s.d. 99) dengan pola bervariasi
             let divisorPool = [-9, -8, -7, -6, -5, -4, -3, -2, 2, 3, 4, 5, 6, 7, 8, 9];
             let b = randNonZero(divisorPool);
-            if (Math.random() < 0.65 && b > 0) b = -b;
+            if (Math.random() < 0.6 && b > 0) b = -b;
 
-            let q = 0;
-            if (scale === 1) {
-                q = randInt(11, 49);
-            } else if (scale === 2) {
-                q = randInt(50, 199);
-            } else {
-                q = randInt(200, 999);
-            }
-            if (Math.random() < 0.65) q = -q;
+            const absB = Math.abs(b);
+            const qMin = Math.ceil(1000 / absB);
+            const qMax = Math.floor(9999 / absB);
+            let q = randInt(qMin, qMax);
+            if (Math.random() < 0.6) q = -q;
 
             const a = q * b;
-            const c = (Math.random() < 0.5 ? 1 : -1) * randInt(11, 99);
+            const c = (Math.random() < 0.5 ? 1 : -1) * randInt(10, 99);
             const d = (Math.random() < 0.5 ? 1 : -1) * randInt(10, 99);
             const op1 = Math.random() < 0.5 ? '+' : '-';
-            const op2 = Math.random() < 0.5 ? '-' : '+';
+            const op2 = Math.random() < 0.5 ? '+' : '-';
 
-            eqParts = [
-                formatOperand(a, null),
-                '÷',
-                formatOperand(b, '÷'),
-                op1,
-                formatOperand(c, op1),
-                op2,
-                formatOperand(d, op2)
-            ];
-            const afterOp1 = op1 === '+' ? (q + c) : (q - c);
-            answer = op2 === '+' ? (afterOp1 + d) : (afterOp1 - d);
+            const pattern = randInt(0, 2);
 
-            const wrongQ = -q;
-            const w1 = op1 === '+' ? (wrongQ + c) : (wrongQ - c);
-            mistakes = [
-                -answer,
-                op2 === '+' ? (w1 + d) : (w1 - d),
-                op2 === '+' ? (afterOp1 - d) : (afterOp1 + d),
-                answer + 10,
-                answer - 10
-            ];
+            if (pattern === 0) {
+                // Pola 1: a ÷ b op1 c op2 d  (contoh: -3276 ÷ (- 7) + (- 79) + 38)
+                eqParts = [
+                    formatOperand(a, null),
+                    '÷',
+                    formatOperand(b, '÷'),
+                    op1,
+                    formatOperand(c, op1),
+                    op2,
+                    formatOperand(d, op2)
+                ];
+                const afterOp1 = op1 === '+' ? (q + c) : (q - c);
+                answer = op2 === '+' ? (afterOp1 + d) : (afterOp1 - d);
+
+                const wrongQ = -q;
+                const w1 = op1 === '+' ? (wrongQ + c) : (wrongQ - c);
+                mistakes = [
+                    -answer,
+                    op2 === '+' ? (w1 + d) : (w1 - d),
+                    op2 === '+' ? (afterOp1 - d) : (afterOp1 + d),
+                    (op1 === '+' ? (q - c) : (q + c)) + (op2 === '+' ? d : -d),
+                    answer + 10,
+                    answer - 10
+                ];
+            } else if (pattern === 1) {
+                // Pola 2: c op1 a ÷ b op2 d  (contoh: -79 + (- 3276) ÷ (- 7) - 38)
+                eqParts = [
+                    formatOperand(c, null),
+                    op1,
+                    formatOperand(a, op1),
+                    '÷',
+                    formatOperand(b, '÷'),
+                    op2,
+                    formatOperand(d, op2)
+                ];
+                const signedQ = op1 === '+' ? q : -q;
+                const afterDiv = c + signedQ;
+                answer = op2 === '+' ? (afterDiv + d) : (afterDiv - d);
+
+                const wrongSignedQ = -signedQ;
+                const w1 = c + wrongSignedQ;
+                mistakes = [
+                    -answer,
+                    op2 === '+' ? (w1 + d) : (w1 - d),
+                    op2 === '+' ? (afterDiv - d) : (afterDiv + d),
+                    (-c + signedQ) + (op2 === '+' ? d : -d),
+                    answer + 10,
+                    answer - 10
+                ];
+            } else {
+                // Pola 3: c op1 d op2 a ÷ b  (contoh: 38 - (- 79) + (- 3276) ÷ (- 7))
+                eqParts = [
+                    formatOperand(c, null),
+                    op1,
+                    formatOperand(d, op1),
+                    op2,
+                    formatOperand(a, op2),
+                    '÷',
+                    formatOperand(b, '÷')
+                ];
+                const afterOp1 = op1 === '+' ? (c + d) : (c - d);
+                const signedQ = op2 === '+' ? q : -q;
+                answer = afterOp1 + signedQ;
+
+                mistakes = [
+                    -answer,
+                    afterOp1 - signedQ,
+                    (op1 === '+' ? (c - d) : (c + d)) + signedQ,
+                    (-c + (op1 === '+' ? d : -d)) + signedQ,
+                    answer + 10,
+                    answer - 10
+                ];
+            }
         }
 
         currentAnswer = answer;
